@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mini Web Soccer - Mobile Edition</title>
+    <style>
+        body { margin: 0; padding: 0; background-color: #1a1a1a; color: white; font-family: 'Segoe UI', Tahoma, sans-serif; display: flex; flex-direction: column; align-items: center; overflow: hidden; touch-action: none; }
+        h2 { margin-top: 10px; color: #00ff88; margin-bottom: 5px; font-size: 1.5rem; }
+        
+        #game-wrapper { position: relative; width: 100%; max-width: 800px; display: flex; justify-content: center; align-items: center; }
+        #game-container { position: relative; width: 100%; aspect-ratio: 8 / 5; box-shadow: 0 0 40px rgba(0, 255, 136, 0.4); border: 2px solid #fff; border-radius: 5px; overflow: hidden; background-color: #2e7d32; }
+        
+        canvas { display: block; width: 100%; height: 100%; }
+        
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: rgba(0,0,0,0.85); z-index: 20; }
+        h1 { font-size: 2.5rem; margin-bottom: 5px; color: #fff; text-transform: uppercase; letter-spacing: 2px; text-align: center;}
+        #subtitle { color: #aaa; margin-bottom: 20px; font-size: 1rem; text-align: center;}
+        
+        .settings-group { display: flex; gap: 15px; margin-bottom: 20px; background: rgba(255,255,255,0.1); padding: 10px 15px; border-radius: 10px; flex-wrap: wrap; justify-content: center;}
+        .settings-group label { display: flex; flex-direction: column; font-size: 0.8rem; font-weight: bold; color: #00ff88; }
+        .settings-group select { margin-top: 5px; padding: 5px; border-radius: 5px; background: #222; color: #fff; border: 1px solid #00ff88; font-size: 0.9rem; }
+        
+        .btn-group { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+        .btn { background: #00ff88; color: #000; padding: 12px 24px; border: none; font-size: 1rem; cursor: pointer; font-weight: bold; border-radius: 30px; }
+        .btn:active { background: #fff; transform: scale(0.95); }
+        
+        #hud { position: absolute; top: 10px; width: 100%; display: flex; justify-content: center; align-items: flex-start; padding: 0 20px; box-sizing: border-box; font-size: 1.2rem; font-weight: bold; text-shadow: 2px 2px 4px rgba(0,0,0,0.8); pointer-events: none; z-index: 5; }
+        #score-container { display: flex; justify-content: space-between; width: 60%; margin: 0 auto; }
+        
+        .top-controls { pointer-events: auto; position: absolute; right: 10px; top: 0; }
+        #btn-quit { background: #ff4757; color: white; border: 2px solid white; padding: 5px 10px; font-size: 0.8rem; font-weight: bold; border-radius: 5px; cursor: pointer; }
+        
+        .volume-control { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; background: rgba(0,0,0,0.5); padding: 5px 10px; border-radius: 5px; pointer-events: auto; margin-bottom: 10px;}
+        input[type=range] { cursor: pointer; accent-color: #00ff88; width: 100px; }
+        
+        .hidden { display: none !important; }
+        .controls-info { margin-top:15px; text-align:center; color: #ccc; font-size: 0.8rem; line-height: 1.4; background: rgba(255,255,255,0.1); padding: 10px; border-radius: 8px; max-width: 90%;}
+        
+        /* --- MOBILE CONTROLS (FIFA Style) --- */
+        #mobile-controls { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+        
+        /* Joystick area */
+        #joystick-zone { position: absolute; bottom: 10%; left: 5%; width: 140px; height: 140px; pointer-events: auto; }
+        #joystick-base { position: absolute; top: 50%; left: 50%; width: 100px; height: 100px; transform: translate(-50%, -50%); background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(255, 255, 255, 0.3); border-radius: 50%; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); }
+        #joystick-knob { position: absolute; top: 50%; left: 50%; width: 45px; height: 45px; transform: translate(-50%, -50%); background: rgba(0, 255, 136, 0.8); border-radius: 50%; box-shadow: 0 4px 8px rgba(0,0,0,0.5); transition: transform 0.05s linear; }
+        
+        /* Action buttons area */
+        #action-buttons { position: absolute; bottom: 10%; right: 5%; display: flex; gap: 15px; pointer-events: auto; }
+        .action-btn { width: 65px; height: 65px; border-radius: 50%; background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(255, 255, 255, 0.4); color: white; font-weight: bold; font-size: 0.8rem; display: flex; justify-content: center; align-items: center; flex-direction: column; box-shadow: 0 4px 10px rgba(0,0,0,0.4); user-select: none; -webkit-user-select: none; transition: background 0.1s; text-shadow: 1px 1px 2px #000; }
+        .action-btn:active { background: rgba(0, 255, 136, 0.6); border-color: #00ff88; transform: scale(0.95); }
+        .action-icon { font-size: 1.2rem; margin-bottom: 2px; }
+        
+        /* Portrait warning */
+        #orientation-warning { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; color: white; z-index: 100; flex-direction: column; justify-content: center; align-items: center; text-align: center; font-size: 1.2rem; padding: 20px; box-sizing: border-box; }
+        @media screen and (orientation: portrait) and (max-width: 600px) {
+            #orientation-warning { display: flex; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="orientation-warning">
+    🔄 Por favor, gira tu dispositivo en horizontal para jugar cómodamente.
+</div>
+
+<h2>MINI WEB SOCCER</h2>
+<div class="volume-control">
+    🔊 <input type="range" id="vol-slider-main" min="0" max="1" step="0.1" value="0.5">
+</div>
+
+<div id="game-wrapper">
+    <div id="game-container">
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div id="score-container">
+                <span id="score1" style="color: #ff4757;">L: 0</span>
+                <span id="timer" style="color: #fff;">00:00</span>
+                <span id="score2" style="color: #1e90ff;">V: 0</span>
+            </div>
+            <div class="top-controls">
+                <button id="btn-quit">Salir</button>
+            </div>
+        </div>
+        
+        <canvas id="gameCanvas" width="800" height="500"></canvas>
+        
+        <!-- MOBILE CONTROLS OVERLAY -->
+        <div id="mobile-controls" class="hidden">
+            <div id="joystick-zone">
+                <div id="joystick-base">
+                    <div id="joystick-knob"></div>
+                </div>
+            </div>
+            <div id="action-buttons">
+                <div class="action-btn" id="btn-mob-slide">
+                    <span class="action-icon">💨</span>Barrida
+                </div>
+                <div class="action-btn" id="btn-mob-dribble">
+                    <span class="action-icon">✨</span>Regate
+                </div>
+            </div>
+        </div>
+        
+        <!-- MAIN MENU LAYER -->
+        <div id="ui-layer">
+            <h1 id="title">PATADA RÁPIDA</h1>
+            
+            <div class="settings-group">
+                <label>Tiempo:
+                    <select id="time-select">
+                        <option value="60">1 Min</option>
+                        <option value="180">3 Min</option>
+                        <option value="300">5 Min</option>
+                    </select>
+                </label>
+                <label>Dificultad (BOT):
+                    <select id="diff-select">
+                        <option value="easy">Fácil</option>
+                        <option value="normal" selected>Normal</option>
+                        <option value="hard">Difícil</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn" id="btn-1p">1 Jugador (BOT)</button>
+                <button class="btn" id="btn-2p">2 Jugadores (PC)</button>
+            </div>
+            
+            <div class="controls-info">
+                <strong>PC:</strong> W A S D + Espacio (Barrida) + Shift (Regate)<br>
+                <strong>Móvil:</strong> Controles táctiles en pantalla aparecerán al iniciar.
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // UI Elements
+    const uiLayer = document.getElementById('ui-layer');
+    const hud = document.getElementById('hud');
+    const title = document.getElementById('title');
+    const btn1p = document.getElementById('btn-1p');
+    const btn2p = document.getElementById('btn-2p');
+    const btnQuit = document.getElementById('btn-quit');
+    const timerDisplay = document.getElementById('timer');
+    const score1Display = document.getElementById('score1');
+    const score2Display = document.getElementById('score2');
+    
+    const timeSelect = document.getElementById('time-select');
+    const diffSelect = document.getElementById('diff-select');
+    const volSliderMain = document.getElementById('vol-slider-main');
+
+    // Mobile Elements
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const mobileControls = document.getElementById('mobile-controls');
+    const joystickZone = document.getElementById('joystick-zone');
+    const joystickBase = document.getElementById('joystick-base');
+    const joystickKnob = document.getElementById('joystick-knob');
+    const btnMobSlide = document.getElementById('btn-mob-slide');
+    const btnMobDribble = document.getElementById('btn-mob-dribble');
+
+    // Game State
+    let gameState = 'menu';
+    let mode = '1vBot';
+    let difficulty = 'normal';
+    let timeRemaining = 60;
+    let timerInterval;
+    
+    // Audio Context
+    let audioCtx = null;
+    let masterGain = null;
+    let currentVolume = 0.5;
+
+    // Inputs (Keyboard & Joystick)
+    const keys = {};
+    const keysPressed = {}; 
+    let joyVector = { x: 0, y: 0 }; // Values from -1.0 to 1.0
+    let joyTouchId = null;
+
+    // --- AUDIO SYSTEM ---
+    window.addEventListener('keydown', e => { 
+        if(!keys[e.code]) keysPressed[e.code] = true;
+        keys[e.code] = true; 
+        initAudio(); 
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+    document.addEventListener('touchstart', initAudio, { once: true });
+    
+    volSliderMain.addEventListener('input', (e) => {
+        currentVolume = e.target.value;
+        if(masterGain) masterGain.gain.value = currentVolume;
+    });
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = currentVolume;
+            masterGain.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playSound(type) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const localGain = audioCtx.createGain();
+        osc.connect(localGain); localGain.connect(masterGain);
+        const now = audioCtx.currentTime;
+
+        if (type === 'kick') {
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(150, now); osc.frequency.exponentialRampToValueAtTime(40, now + 0.1);
+            localGain.gain.setValueAtTime(0.8, now); localGain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+            osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'slide') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(80, now); osc.frequency.exponentialRampToValueAtTime(10, now + 0.4);
+            localGain.gain.setValueAtTime(0.6, now); localGain.gain.linearRampToValueAtTime(0, now + 0.4);
+            osc.start(now); osc.stop(now + 0.4);
+        } else if (type === 'hit') {
+            osc.type = 'square'; osc.frequency.setValueAtTime(100, now); osc.frequency.linearRampToValueAtTime(50, now + 0.2);
+            localGain.gain.setValueAtTime(0.7, now); localGain.gain.linearRampToValueAtTime(0, now + 0.2);
+            osc.start(now); osc.stop(now + 0.2);
+        } else if (type === 'goal') {
+            osc.type = 'square'; osc.frequency.setValueAtTime(400, now); osc.frequency.setValueAtTime(600, now + 0.1); osc.frequency.setValueAtTime(800, now + 0.2);
+            localGain.gain.setValueAtTime(0.4, now); localGain.gain.linearRampToValueAtTime(0, now + 0.6);
+            osc.start(now); osc.stop(now + 0.6);
+        } else if (type === 'dribble') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(200, now); osc.frequency.exponentialRampToValueAtTime(800, now + 0.2);
+            localGain.gain.setValueAtTime(0.4, now); localGain.gain.linearRampToValueAtTime(0, now + 0.2);
+            osc.start(now); osc.stop(now + 0.2);
+        } else if (type === 'taunt') {
+            osc.type = 'square'; osc.frequency.setValueAtTime(600, now); osc.frequency.exponentialRampToValueAtTime(1000, now + 0.1); osc.frequency.setValueAtTime(400, now + 0.15); osc.frequency.exponentialRampToValueAtTime(900, now + 0.25); osc.frequency.setValueAtTime(300, now + 0.3); osc.frequency.exponentialRampToValueAtTime(700, now + 0.4);
+            localGain.gain.setValueAtTime(0.5, now); localGain.gain.linearRampToValueAtTime(0, now + 0.5);
+            osc.start(now); osc.stop(now + 0.5);
+        } else if (type === 'whistle') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(1200, now); osc.frequency.linearRampToValueAtTime(1400, now + 0.1);
+            localGain.gain.setValueAtTime(0, now); localGain.gain.linearRampToValueAtTime(0.5, now + 0.05); localGain.gain.linearRampToValueAtTime(0, now + 0.4);
+            osc.start(now); osc.stop(now + 0.4);
+        }
+    }
+
+    // --- MOBILE TOUCH LOGIC ---
+    function handleJoystickStartMove(e) {
+        e.preventDefault(); // Prevent scroll
+        if (gameState !== 'playing') return;
+        
+        let targetTouch = null;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            if (joyTouchId === null || e.changedTouches[i].identifier === joyTouchId) {
+                targetTouch = e.changedTouches[i];
+                joyTouchId = targetTouch.identifier;
+                break;
+            }
+        }
+        
+        if (!targetTouch) return;
+
+        const rect = joystickBase.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        
+        let dx = targetTouch.clientX - centerX;
+        let dy = targetTouch.clientY - centerY;
+        
+        const maxDist = rect.width / 2;
+        const dist = Math.hypot(dx, dy);
+        
+        if (dist > maxDist) {
+            dx = (dx / dist) * maxDist;
+            dy = (dy / dist) * maxDist;
+        }
+        
+        joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        
+        // Normalize vector (-1.0 to 1.0)
+        joyVector.x = dx / maxDist;
+        joyVector.y = dy / maxDist;
+    }
+
+    function handleJoystickEnd(e) {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === joyTouchId) {
+                joyTouchId = null;
+                joyVector = { x: 0, y: 0 };
+                joystickKnob.style.transform = `translate(-50%, -50%)`;
+                break;
+            }
+        }
+    }
+
+    joystickZone.addEventListener('touchstart', handleJoystickStartMove, {passive: false});
+    joystickZone.addEventListener('touchmove', handleJoystickStartMove, {passive: false});
+    joystickZone.addEventListener('touchend', handleJoystickEnd, {passive: false});
+    joystickZone.addEventListener('touchcancel', handleJoystickEnd, {passive: false});
+
+    // Mobile Action Buttons
+    btnMobSlide.addEventListener('touchstart', (e) => { e.preventDefault(); if (gameState === 'playing') trySlide(p1); }, {passive: false});
+    btnMobDribble.addEventListener('touchstart', (e) => { e.preventDefault(); if (gameState === 'playing') tryDribble(p1); }, {passive: false});
+
+
+    // --- ENTITIES & PHYSICS ---
+    class Player {
+        constructor(x, color, skin) {
+            this.x = x; this.y = 250; this.r = 16;
+            this.vx = 0; this.vy = 0; 
+            this.baseSpeed = 4.5;
+            this.color = color; this.skin = skin;
+            this.score = 0; this.angle = x === 200 ? 0 : Math.PI; 
+            this.animPhase = 0;
+            this.state = 'normal'; this.stateTicks = 0; 
+            this.slideForceX = 0; this.slideForceY = 0;
+            this.stamina = 120; this.maxStamina = 120;
+            this.trail = []; this.hasMocked = false; this.auraTicks = 0;
+        }
+        reset(x) {
+            this.x = x; this.y = 250; this.vx = 0; this.vy = 0;
+            this.state = 'normal'; this.stateTicks = 0;
+            this.angle = x === 200 ? 0 : Math.PI;
+            this.stamina = this.maxStamina;
+            this.trail = []; this.hasMocked = false; this.auraTicks = 0;
+        }
+    }
+
+    const p1 = new Player(200, '#ff4757', '#ffccaa');
+    const p2 = new Player(600, '#1e90ff', '#eebb99');
+    const ball = { x: 400, y: 250, r: 12, vx: 0, vy: 0, friction: 0.96, angle: 0 };
+    const goalWidth = 140; 
+    let dustParticles = []; let floatingTexts = [];
+
+    function spawnDust(x, y, color = null) { dustParticles.push({ x: x, y: y, life: 1, size: Math.random() * 6 + 4, c: color }); }
+    function spawnText(x, y, text) { floatingTexts.push({ x: x, y: y - 20, text: text, life: 1.5 }); }
+
+    function trySlide(p) {
+        if (p.state === 'normal') {
+            p.state = 'sliding'; p.stateTicks = 25; playSound('slide');
+            p.slideForceX = Math.cos(p.angle) * (p.baseSpeed * 2.2); p.slideForceY = Math.sin(p.angle) * (p.baseSpeed * 2.2);
+        }
+    }
+
+    function tryDribble(p) {
+        if (p.state === 'normal' && p.stamina >= p.maxStamina) {
+            p.state = 'dribbling'; p.stateTicks = 25; p.stamina = 0; p.hasMocked = false; playSound('dribble');
+        }
+    }
+
+    function startGame(selectedMode) {
+        initAudio(); playSound('whistle');
+        mode = selectedMode; difficulty = diffSelect.value; timeRemaining = parseInt(timeSelect.value);
+        gameState = 'playing'; p1.score = 0; p2.score = 0;
+        
+        if (mode === '1vBot') {
+            if (difficulty === 'easy') p2.baseSpeed = 3.2; else if (difficulty === 'normal') p2.baseSpeed = 4.3; else if (difficulty === 'hard') p2.baseSpeed = 4.8;
+        } else { p2.baseSpeed = p1.baseSpeed; }
+
+        uiLayer.classList.add('hidden'); hud.classList.remove('hidden');
+        
+        // Mostrar controles si es táctil
+        if (isTouchDevice) mobileControls.classList.remove('hidden');
+
+        p1.reset(200); p2.reset(600); ball.x = 400; ball.y = 250; ball.vx = 0; ball.vy = 0; 
+        dustParticles = []; floatingTexts = [];
+        updateHUD();
+        
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => { timeRemaining--; updateHUD(); if(timeRemaining <= 0) endGame(); }, 1000);
+    }
+
+    btn1p.addEventListener('click', () => startGame('1vBot'));
+    btn2p.addEventListener('click', () => startGame('1v1'));
+    btnQuit.addEventListener('click', () => {
+        clearInterval(timerInterval); gameState = 'menu'; hud.classList.add('hidden'); uiLayer.classList.remove('hidden'); mobileControls.classList.add('hidden');
+        title.innerText = "MINI SOCCER";
+    });
+
+    function updateHUD() {
+        score1Display.innerText = `L: ${p1.score}`; score2Display.innerText = `V: ${p2.score}`;
+        let m = Math.floor(timeRemaining / 60); let s = timeRemaining % 60;
+        timerDisplay.innerText = `${m < 10 ? '0'+m : m}:${s < 10 ? '0'+s : s}`;
+    }
+
+    function endGame() {
+        gameState = 'gameover'; clearInterval(timerInterval); playSound('whistle');
+        hud.classList.add('hidden'); uiLayer.classList.remove('hidden'); mobileControls.classList.add('hidden');
+        title.innerText = "FIN DEL PARTIDO";
+        let winnerText = "¡Empate!";
+        if (p1.score > p2.score) winnerText = "¡Gana el Local!"; else if (p2.score > p1.score) winnerText = "¡Gana la Visita!";
+        subtitle.innerText = `${winnerText} - Final: ${p1.score} - ${p2.score}`;
+    }
+
+    function handleInput() {
+        let p1Mult = (p1.state === 'dribbling') ? 1.8 : 1;
+        let p2Mult = (p2.state === 'dribbling') ? 1.8 : 1;
+
+        if (p1.state === 'normal' || p1.state === 'dribbling') {
+            let inputX = 0, inputY = 0;
+            
+            // Analógico (Joystick) tiene prioridad si hay toque
+            if (joyVector.x !== 0 || joyVector.y !== 0) {
+                inputX = joyVector.x * p1.baseSpeed * p1Mult;
+                inputY = joyVector.y * p1.baseSpeed * p1Mult;
+            } else {
+                // Teclado fallback
+                if(keys['KeyW']) inputY = -p1.baseSpeed * p1Mult; else if(keys['KeyS']) inputY = p1.baseSpeed * p1Mult;
+                if(keys['KeyA']) inputX = -p1.baseSpeed * p1Mult; else if(keys['KeyD']) inputX = p1.baseSpeed * p1Mult;
+            }
+            
+            if (p1.state === 'dribbling' && inputX === 0 && inputY === 0) {
+                p1.vx = Math.cos(p1.angle) * p1.baseSpeed * p1Mult; p1.vy = Math.sin(p1.angle) * p1.baseSpeed * p1Mult;
+            } else { p1.vx = inputX; p1.vy = inputY; }
+            
+            if(keysPressed['Space']) trySlide(p1);
+            if(keysPressed['ShiftLeft']) tryDribble(p1);
+        }
+
+        if (p2.state === 'normal' || p2.state === 'dribbling') {
+            if (mode === '1v1') {
+                let inputX = 0, inputY = 0;
+                if(keys['ArrowUp']) inputY = -p2.baseSpeed * p2Mult; else if(keys['ArrowDown']) inputY = p2.baseSpeed * p2Mult;
+                if(keys['ArrowLeft']) inputX = -p2.baseSpeed * p2Mult; else if(keys['ArrowRight']) inputX = p2.baseSpeed * p2Mult;
+                
+                if (p2.state === 'dribbling' && inputX === 0 && inputY === 0) {
+                    p2.vx = Math.cos(p2.angle) * p2.baseSpeed * p2Mult; p2.vy = Math.sin(p2.angle) * p2.baseSpeed * p2Mult;
+                } else { p2.vx = inputX; p2.vy = inputY; }
+
+                if(keysPressed['Enter']) trySlide(p2); if(keysPressed['ShiftRight']) tryDribble(p2);
+            } else {
+                // AI LOGIC
+                if (p2.state === 'normal') {
+                    let dx = ball.x - p2.x; let dy = ball.y - p2.y; let distToBall = Math.hypot(dx, dy);
+                    let targetX = ball.x, targetY = ball.y;
+
+                    if (ball.x < p2.x + 15) { 
+                        targetX = ball.x - 10; 
+                        if (ball.y < 240) targetY = ball.y - 15; else if (ball.y > 260) targetY = ball.y + 15;
+                    } else { targetX = ball.x + 30; targetY = (ball.y > 250) ? ball.y - 40 : ball.y + 40; }
+
+                    let tx = targetX - p2.x; let ty = targetY - p2.y; let tDist = Math.hypot(tx, ty);
+                    if (tDist > 5) { p2.vx = (tx / tDist) * p2.baseSpeed; p2.vy = (ty / tDist) * p2.baseSpeed; } else { p2.vx = 0; p2.vy = 0; }
+
+                    if (difficulty === 'hard') {
+                        let p1Dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+                        if (distToBall < 30 && p1Dist < 60 && p2.stamina === p2.maxStamina && ball.x < p2.x) { tryDribble(p2); }
+                        else if (distToBall > 40 && distToBall < 100 && ball.x < p2.x && Math.random() < 0.03) { trySlide(p2); }
+                    }
+                } else if (p2.state === 'dribbling') {
+                    p2.vx = -p2.baseSpeed * p2Mult; p2.vy = (p1.y > p2.y) ? -p2.baseSpeed * p2Mult : p2.baseSpeed * p2Mult;
+                }
+            }
+        }
+        for(let k in keysPressed) keysPressed[k] = false;
+    }
+
+    function checkAnkleBreaker(attacker, defender) {
+        if (attacker.state === 'dribbling' && !attacker.hasMocked) {
+            let dist = Math.hypot(attacker.x - defender.x, attacker.y - defender.y);
+            if (dist < 55 && defender.state !== 'dribbling' && defender.state !== 'stunned' && defender.state !== 'ankles_broken') {
+                attacker.hasMocked = true; attacker.auraTicks = 180;
+                defender.state = 'ankles_broken'; defender.stateTicks = 90; defender.vx = 0; defender.vy = 0;
+                playSound('taunt'); spawnText(defender.x, defender.y, "¡BURLADO!");
+                for(let i=0; i<5; i++) spawnDust(defender.x, defender.y, '#ffd700');
+            }
+        }
+    }
+
+    function updatePlayerPhysics(p) {
+        if (p.stamina < p.maxStamina) p.stamina++; if (p.auraTicks > 0) p.auraTicks--;
+        if (p.state === 'sliding') {
+            p.vx = p.slideForceX; p.vy = p.slideForceY; spawnDust(p.x, p.y + 10); p.stateTicks--;
+            if (p.stateTicks <= 0) { p.state = 'recovering'; p.stateTicks = 15; }
+        } else if (p.state === 'recovering') {
+            p.vx *= 0.8; p.vy *= 0.8; p.stateTicks--; if (p.stateTicks <= 0) p.state = 'normal';
+        } else if (p.state === 'stunned') {
+            p.vx *= 0.9; p.vy *= 0.9; p.stateTicks--; if (p.stateTicks <= 0) p.state = 'normal';
+        } else if (p.state === 'ankles_broken') {
+            p.vx = 0; p.vy = 0; p.angle += 0.3; p.stateTicks--; if (p.stateTicks <= 0) p.state = 'normal';
+        } else if (p.state === 'dribbling') {
+            p.animPhase += 0.8; if (p.stateTicks % 3 === 0) p.trail.push({x: p.x, y: p.y, a: p.angle, life: 1}); 
+            let dx = ball.x - p.x; let dy = ball.y - p.y;
+            if (Math.hypot(dx, dy) < p.r + ball.r + 25) { ball.x = p.x + Math.cos(p.angle) * (p.r + ball.r + 2); ball.y = p.y + Math.sin(p.angle) * (p.r + ball.r + 2); ball.vx = p.vx; ball.vy = p.vy; }
+            p.stateTicks--; if (p.stateTicks <= 0) p.state = 'normal';
+        }
+        p.x += p.vx; p.y += p.vy;
+        let speed = Math.hypot(p.vx, p.vy);
+        if (speed > 0.1 && p.state !== 'ankles_broken') {
+            // Smooth angle update based on input vector if normal, else velocity vector
+            let targetAngle = Math.atan2(p.vy, p.vx);
+            p.angle = targetAngle; 
+            if(p.state === 'normal') p.animPhase += speed * 0.15; 
+        }
+        p.trail.forEach(t => t.life -= 0.15); p.trail = p.trail.filter(t => t.life > 0);
+        const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+        p.x = clamp(p.x, p.r, canvas.width - p.r); p.y = clamp(p.y, p.r, canvas.height - p.r);
+    }
+
+    function checkPlayerCollisions() {
+        checkAnkleBreaker(p1, p2); checkAnkleBreaker(p2, p1);
+        let dx = p2.x - p1.x; let dy = p2.y - p1.y; let dist = Math.hypot(dx, dy); let minRadius = p1.r + p2.r;
+        if (dist < minRadius) {
+            let angle = Math.atan2(dy, dx); let overlap = minRadius - dist;
+            let p1HitsP2 = (p1.state === 'sliding' && p2.state !== 'sliding' && p2.state !== 'stunned' && p2.state !== 'ankles_broken');
+            let p2HitsP1 = (p2.state === 'sliding' && p1.state !== 'sliding' && p1.state !== 'stunned' && p1.state !== 'ankles_broken');
+            if (p1HitsP2) {
+                if (p2.state !== 'dribbling') { p2.state = 'stunned'; p2.stateTicks = 90; p2.vx = Math.cos(angle) * 8; p2.vy = Math.sin(angle) * 8; playSound('hit'); spawnDust(p2.x, p2.y); }
+            } else if (p2HitsP1) {
+                if (p1.state !== 'dribbling') { p1.state = 'stunned'; p1.stateTicks = 90; p1.vx = Math.cos(angle + Math.PI) * 8; p1.vy = Math.sin(angle + Math.PI) * 8; playSound('hit'); spawnDust(p1.x, p1.y); }
+            }
+            if (p1.state !== 'dribbling' && p2.state !== 'dribbling') { p1.x -= Math.cos(angle) * (overlap / 2); p1.y -= Math.sin(angle) * (overlap / 2); p2.x += Math.cos(angle) * (overlap / 2); p2.y += Math.sin(angle) * (overlap / 2); }
+        }
+    }
+
+    let p1Kicked = false; let p2Kicked = false;
+    function resolveBallCollision(p, b, isP1) {
+        if (p.state === 'dribbling' || p.state === 'ankles_broken') return; 
+        let dx = b.x - p.x; let dy = b.y - p.y; let distance = Math.hypot(dx, dy);
+        let reach = p.state === 'sliding' ? p.r + b.r + 5 : p.r + b.r;
+        if (distance < reach) {
+            let angle = Math.atan2(dy, dx); let force = p.state === 'sliding' ? 14 : 7.5;
+            b.vx = Math.cos(angle) * force + (p.vx * 0.4); b.vy = Math.sin(angle) * force + (p.vy * 0.4);
+            if (isP1 && !p1Kicked) { playSound('kick'); p1Kicked = true; } if (!isP1 && !p2Kicked) { playSound('kick'); p2Kicked = true; }
+        } else { if (isP1) p1Kicked = false; if (!isP1) p2Kicked = false; }
+    }
+
+    function update() {
+        if(gameState !== 'playing') return;
+        handleInput(); updatePlayerPhysics(p1); updatePlayerPhysics(p2); checkPlayerCollisions();
+        for(let i = dustParticles.length - 1; i >= 0; i--) { dustParticles[i].life -= 0.05; dustParticles[i].size += 0.2; if(dustParticles[i].life <= 0) dustParticles.splice(i, 1); }
+        for(let i = floatingTexts.length - 1; i >= 0; i--) { floatingTexts[i].y -= 1; floatingTexts[i].life -= 0.02; if(floatingTexts[i].life <= 0) floatingTexts.splice(i, 1); }
+        ball.vx *= ball.friction; ball.vy *= ball.friction; ball.x += ball.vx; ball.y += ball.vy; ball.angle += Math.hypot(ball.vx, ball.vy) * 0.05;
+        resolveBallCollision(p1, ball, true); resolveBallCollision(p2, ball, false);
+        if (ball.y < ball.r) { ball.y = ball.r; ball.vy *= -1; } if (ball.y > canvas.height - ball.r) { ball.y = canvas.height - ball.r; ball.vy *= -1; }
+        if (ball.x < ball.r) { 
+            if (ball.y > 250 - goalWidth/2 && ball.y < 250 + goalWidth/2) { p2.score++; playSound('goal'); updateHUD(); p1.reset(200); p2.reset(600); ball.x = 400; ball.y = 250; ball.vx = 0; ball.vy = 0; } else { ball.x = ball.r; ball.vx *= -1; }
+        }
+        if (ball.x > canvas.width - ball.r) { 
+            if (ball.y > 250 - goalWidth/2 && ball.y < 250 + goalWidth/2) { p1.score++; playSound('goal'); updateHUD(); p1.reset(200); p2.reset(600); ball.x = 400; ball.y = 250; ball.vx = 0; ball.vy = 0; } else { ball.x = canvas.width - ball.r; ball.vx *= -1; }
+        }
+    }
+
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+        CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+            if (w < 2 * r) r = w / 2; if (h < 2 * r) r = h / 2;
+            this.beginPath(); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r);
+            this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); return this;
+        }
+    }
+
+    function drawPlayerSprite(p) {
+        p.trail.forEach(t => { ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.a); ctx.globalAlpha = t.life * 0.4; ctx.fillStyle = p.color; ctx.beginPath(); ctx.roundRect(-8, -14, 18, 28, 6); ctx.fill(); ctx.restore(); });
+        ctx.save(); ctx.translate(p.x, p.y);
+        if (p.auraTicks > 0) { ctx.beginPath(); let pulse = Math.abs(Math.sin(p.auraTicks * 0.1)) * 6; ctx.arc(0, 0, p.r + 6 + pulse, 0, Math.PI*2); ctx.strokeStyle = `rgba(255, 215, 0, ${Math.min(1, p.auraTicks / 60)})`; ctx.lineWidth = 4; ctx.stroke(); }
+        ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, p.r + 6, 0, Math.PI * 2); ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, p.r + 6, -Math.PI/2, (-Math.PI/2) + (Math.PI * 2 * (p.stamina / p.maxStamina))); ctx.strokeStyle = p.stamina === p.maxStamina ? "#00ff88" : "#ff4757"; ctx.stroke();
+        ctx.rotate(p.angle); ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.beginPath(); ctx.arc(-4, 4, p.r, 0, Math.PI*2); ctx.fill(); 
+        if (p.state === 'sliding') { ctx.fillStyle = "#111"; ctx.fillRect(10, 2, 12, 6); ctx.fillStyle = p.color; ctx.beginPath(); ctx.roundRect(-10, -10, 22, 18, 6); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(0,0,0,0.3)"; ctx.stroke(); ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(-2, 0, 8, 0, Math.PI*2); ctx.fill(); }
+        else if (p.state === 'stunned') { ctx.fillStyle = p.color; ctx.beginPath(); ctx.roundRect(-12, -12, 24, 24, 8); ctx.fill(); ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = "#ff0000"; ctx.font = "14px Arial"; ctx.fillText("X", -4, 4); }
+        else if (p.state === 'ankles_broken') { ctx.fillStyle = p.color; ctx.beginPath(); ctx.roundRect(-8, -14, 18, 28, 6); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(0,0,0,0.3)"; ctx.stroke(); ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = "#ffd700"; let starAngle = Date.now() * 0.01; ctx.beginPath(); ctx.arc(12 * Math.cos(starAngle), 12 * Math.sin(starAngle), 3, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(12 * Math.cos(starAngle + Math.PI), 12 * Math.sin(starAngle + Math.PI), 3, 0, Math.PI*2); ctx.fill(); }
+        else { let legSwing = Math.sin(p.animPhase) * 8; ctx.fillStyle = "#111"; ctx.fillRect(0 + legSwing, -12, 10, 6); ctx.fillRect(0 - legSwing, 6, 10, 6); ctx.fillStyle = p.color; ctx.beginPath(); ctx.roundRect(-8, -14, 18, 28, 6); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(0,0,0,0.3)"; ctx.stroke(); ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = "#3e2723"; ctx.beginPath(); ctx.arc(-2, 0, 8, Math.PI/2, Math.PI*1.5); ctx.fill(); }
+        ctx.restore();
+    }
+
+    function drawBallSprite(b) {
+        ctx.save(); ctx.translate(b.x, b.y); ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.beginPath(); ctx.arc(-3, 3, b.r, 0, Math.PI*2); ctx.fill(); ctx.rotate(b.angle); ctx.fillStyle = "#f5f6fa"; ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = "#2f3640"; ctx.beginPath(); ctx.arc(0, 0, b.r * 0.35, 0, Math.PI*2); ctx.fill();
+        for(let i=0; i<5; i++) { let ang = (i * Math.PI * 2) / 5; let dist = b.r * 0.8; ctx.beginPath(); ctx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist, b.r * 0.25, 0, Math.PI*2); ctx.fill(); ctx.strokeStyle = "#2f3640"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(Math.cos(ang) * (b.r * 0.35), Math.sin(ang) * (b.r * 0.35)); ctx.lineTo(Math.cos(ang) * dist, Math.sin(ang) * dist); ctx.stroke(); }
+        ctx.restore();
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.6)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(400, 0); ctx.lineTo(400, 500); ctx.stroke(); ctx.beginPath(); ctx.arc(400, 250, 70, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeRect(0, 250 - 120, 120, 240); ctx.strokeRect(0, 250 - 60, 50, 120); ctx.strokeRect(680, 250 - 120, 120, 240); ctx.strokeRect(750, 250 - 60, 50, 120);
+        ctx.fillStyle = "rgba(200, 200, 200, 0.5)"; ctx.fillRect(0, 250 - goalWidth/2, 20, goalWidth); ctx.fillRect(780, 250 - goalWidth/2, 20, goalWidth); 
+        dustParticles.forEach(p => { ctx.fillStyle = p.c ? p.c : `rgba(150, 200, 150, ${p.life})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); });
+        drawPlayerSprite(p1); drawPlayerSprite(p2); drawBallSprite(ball);
+        floatingTexts.forEach(ft => { ctx.fillStyle = `rgba(255, 215, 0, ${Math.min(1, ft.life)})`; ctx.font = "bold 22px Arial"; ctx.textAlign = "center"; ctx.strokeStyle = `rgba(0, 0, 0, ${Math.min(1, ft.life)})`; ctx.lineWidth = 3; ctx.strokeText(ft.text, ft.x, ft.y); ctx.fillText(ft.text, ft.x, ft.y); });
+    }
+
+    function loop() { update(); draw(); requestAnimationFrame(loop); }
+    loop();
+</script>
+</body>
+</html>
